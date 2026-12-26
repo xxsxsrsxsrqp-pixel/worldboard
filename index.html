@@ -1,0 +1,1032 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>لوحة العالم | World Board</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Cairo', 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #020617;
+      color: #f8fafc;
+    }
+    .canvas-wrap {
+      position: relative;
+      width: 100%;
+      height: 460px;
+      overflow: hidden;
+      border-radius: 1rem;
+      background: #090d16;
+      border: 1px solid #1e293b;
+      touch-action: none;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: grab;
+    }
+    canvas:active {
+      cursor: grabbing;
+    }
+    .toast-enter {
+      animation: toastFade 0.2s ease-out;
+    }
+    @keyframes toastFade {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-slate-950 text-slate-50 selection:bg-emerald-500/30 selection:text-emerald-200">
+
+  <!-- Toast Notification -->
+  <div id="toast" class="pointer-events-none fixed bottom-5 left-1/2 z-50 hidden -translate-x-1/2 rounded-xl border border-emerald-500/40 bg-slate-900/95 px-4 py-2.5 text-xs font-bold text-emerald-300 shadow-2xl backdrop-blur toast-enter"></div>
+
+  <!-- Header -->
+  <header class="sticky top-0 z-30 border-b border-slate-800/80 bg-slate-950/85 backdrop-blur-md">
+    <div class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-6">
+      <div class="flex items-center gap-3">
+        <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-400 to-teal-600 text-xl shadow-lg shadow-emerald-500/20">
+          🌍
+        </div>
+        <div>
+          <h1 class="text-base font-extrabold tracking-tight text-white sm:text-lg" data-i18n="brandTitle">لوحة العالم | World Board</h1>
+          <p class="text-[11px] text-slate-400" data-i18n="brandTagline">100,000 مربع إعلاني • 5 ريال للمربع</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button id="btnResetDemo" type="button" class="rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-semibold text-slate-300 transition hover:border-rose-500/50 hover:text-rose-300" data-i18n="resetStorageBtn">
+          إعادة ضبط البيانات
+        </button>
+        <button id="btnLangToggle" type="button" class="rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-3.5 py-2 text-xs font-bold text-emerald-300 transition hover:bg-emerald-500 hover:text-slate-950">
+          <span id="langToggleText">English</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Hero Summary Strip -->
+  <section class="border-b border-slate-900 bg-gradient-to-b from-slate-900/60 to-slate-950">
+    <div class="mx-auto grid max-w-7xl grid-cols-2 gap-3 px-4 py-5 sm:grid-cols-4 sm:px-6">
+      <div class="rounded-2xl border border-slate-800 bg-slate-900/70 p-3.5">
+        <div class="text-[11px] text-slate-400" data-i18n="statTotal">إجمالي المربعات</div>
+        <div class="mt-1 text-xl font-extrabold text-white">100,000</div>
+      </div>
+      <div class="rounded-2xl border border-slate-800 bg-slate-900/70 p-3.5">
+        <div class="text-[11px] text-slate-400" data-i18n="statBooked">محجوزة ومعتمدة</div>
+        <div id="statBooked" class="mt-1 text-xl font-extrabold text-sky-400">0</div>
+      </div>
+      <div class="rounded-2xl border border-slate-800 bg-slate-900/70 p-3.5">
+        <div class="text-[11px] text-slate-400" data-i18n="statPending">قيد المراجعة</div>
+        <div id="statPending" class="mt-1 text-xl font-extrabold text-amber-400">0</div>
+      </div>
+      <div class="rounded-2xl border border-slate-800 bg-slate-900/70 p-3.5">
+        <div class="text-[11px] text-slate-400" data-i18n="statPrice">سعر المربع الواحد</div>
+        <div class="mt-1 text-xl font-extrabold text-emerald-400" data-i18n="priceValue">5 ريال</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Main Workspace -->
+  <main class="mx-auto max-w-7xl px-4 py-6 sm:px-6">
+    <div class="grid grid-cols-1 gap-6 lg:grid-cols-12">
+
+      <!-- Left / Main Column: Interactive 100,000 Canvas Grid + Review Queue -->
+      <div class="space-y-6 lg:col-span-7 xl:col-span-8">
+
+        <!-- Grid Controls Card -->
+        <div class="rounded-2xl border border-slate-800 bg-slate-900/70 p-4 shadow-xl">
+          <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center gap-2">
+              <button id="btnRandom10" type="button" class="rounded-xl bg-emerald-500/15 px-3 py-2 text-xs font-bold text-emerald-300 ring-1 ring-emerald-500/40 transition hover:bg-emerald-500 hover:text-slate-950" data-i18n="btnRandom10">
+                اختيار 10 مربعات عشوائية
+              </button>
+              <button id="btnClearSelection" type="button" class="rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs font-semibold text-slate-300 transition hover:bg-slate-800" data-i18n="btnClear">
+                إلغاء التحديد
+              </button>
+            </div>
+
+            <div class="flex items-center gap-1 rounded-xl border border-slate-800 bg-slate-950 p-1">
+              <button id="btnZoomOut" type="button" class="h-8 w-8 rounded-lg text-sm font-bold text-slate-300 transition hover:bg-slate-800 hover:text-white">−</button>
+              <button id="btnZoomReset" type="button" class="rounded-lg px-2.5 py-1 text-xs font-bold text-emerald-400 transition hover:bg-slate-800" data-i18n="btnResetView">إعادة ضبط</button>
+              <button id="btnZoomIn" type="button" class="h-8 w-8 rounded-lg text-sm font-bold text-slate-300 transition hover:bg-slate-800 hover:text-white">+</button>
+            </div>
+          </div>
+
+          <!-- Canvas Viewport -->
+          <div class="canvas-wrap">
+            <canvas id="boardCanvas"></canvas>
+            <div id="hoverTooltip" class="pointer-events-none absolute top-3 right-3 hidden rounded-xl border border-slate-700 bg-slate-950/95 px-3 py-2 text-xs text-slate-200 shadow-xl"></div>
+          </div>
+
+          <!-- Legend & Pan/Click Hint -->
+          <div class="mt-3 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-400">
+            <div class="flex flex-wrap items-center gap-4">
+              <span class="flex items-center gap-1.5"><span class="h-3 w-3 rounded-sm bg-slate-800 ring-1 ring-slate-600"></span><span data-i18n="legendAvailable">متاح</span></span>
+              <span class="flex items-center gap-1.5"><span class="h-3 w-3 rounded-sm bg-emerald-400"></span><span data-i18n="legendSelected">محدد</span></span>
+              <span class="flex items-center gap-1.5"><span class="h-3 w-3 rounded-sm bg-amber-400"></span><span data-i18n="legendPending">قيد المراجعة</span></span>
+              <span class="flex items-center gap-1.5"><span class="h-3 w-3 rounded-sm bg-sky-500"></span><span data-i18n="legendBooked">محجوز</span></span>
+            </div>
+            <span data-i18n="gridHint">انقر لتحديد مربع • اسحب للتحريك • عجلة الماوس للتكبير</span>
+          </div>
+        </div>
+
+        <!-- Owner Review Queue (LocalStorage Management) -->
+        <div class="rounded-2xl border border-slate-800 bg-slate-900/70 p-4 shadow-xl sm:p-5">
+          <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-base font-extrabold text-white" data-i18n="reviewQueueTitle">لوحة مراجعة الطلبات والإيصالات (محلي)</h2>
+              <p class="text-xs text-slate-400" data-i18n="reviewQueueDesc">افحص إيصال التحويل البنكي ثم اعتمد المربعات أو ارفضها لتحريرها.</p>
+            </div>
+            <span id="ordersCountBadge" class="rounded-full bg-slate-800 px-3 py-1 text-xs font-bold text-slate-300">0</span>
+          </div>
+
+          <div id="ordersList" class="space-y-3">
+            <div class="rounded-xl border border-dashed border-slate-800 bg-slate-950/60 p-6 text-center text-xs text-slate-500" data-i18n="noOrdersYet">
+              لا توجد طلبات محفوظة بعد. حدد مربعات وأرسل إيصال التحويل لتظهر هنا.
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Column: Live Price Calculator, Logo Customizer, IBAN Bank Transfer -->
+      <aside class="space-y-6 lg:col-span-5 xl:col-span-4">
+        <form id="orderForm" class="space-y-5 rounded-2xl border border-slate-800 bg-slate-900/80 p-4 shadow-2xl sm:p-5">
+
+          <!-- Live Price Calculator -->
+          <div class="rounded-2xl border border-emerald-500/30 bg-gradient-to-br from-emerald-950/40 to-slate-950 p-4">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-emerald-300" data-i18n="calcTitle">حاسبة السعر الفورية</span>
+              <span id="selectedCountLabel" class="rounded-lg bg-emerald-500/20 px-2.5 py-0.5 text-xs font-extrabold text-emerald-300">0 مربع</span>
+            </div>
+            <div class="mt-2 flex items-baseline justify-between">
+              <span class="text-xs text-slate-400" data-i18n="totalLabel">الإجمالي المستحق:</span>
+              <div id="totalPriceLabel" class="text-2xl font-extrabold text-white">0 <span class="text-sm font-semibold text-emerald-400">SAR</span></div>
+            </div>
+          </div>
+
+          <!-- Store Details -->
+          <div class="space-y-3">
+            <div>
+              <label for="storeName" class="mb-1 block text-xs font-bold text-slate-300" data-i18n="labelStoreName">اسم المتجر أو العلامة التجارية *</label>
+              <input id="storeName" type="text" required placeholder="مثال: متجر واحة" class="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white placeholder-slate-500 outline-none transition focus:border-emerald-400" />
+            </div>
+            <div>
+              <label for="storeUrl" class="mb-1 block text-xs font-bold text-slate-300" data-i18n="labelStoreUrl">رابط المتجر أو الموقع *</label>
+              <input id="storeUrl" type="url" required dir="ltr" placeholder="https://example.com" class="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white placeholder-slate-500 outline-none transition focus:border-emerald-400" />
+            </div>
+          </div>
+
+          <!-- Logo Customization -->
+          <div class="space-y-3 rounded-2xl border border-slate-800 bg-slate-950/75 p-3.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-extrabold text-slate-200" data-i18n="logoSectionTitle">تخصيص الشعار</span>
+              <div class="inline-flex rounded-xl border border-slate-800 bg-slate-900 p-0.5 text-[11px] font-bold">
+                <button id="tabTextLogo" type="button" class="rounded-lg bg-emerald-500 px-2.5 py-1 text-slate-950 transition" data-i18n="tabText">نص</button>
+                <button id="tabImageLogo" type="button" class="rounded-lg px-2.5 py-1 text-slate-400 transition hover:text-white" data-i18n="tabImage">صورة</button>
+              </div>
+            </div>
+
+            <!-- Text Logo Controls -->
+            <div id="textLogoPanel" class="space-y-3">
+              <div>
+                <label for="logoText" class="mb-1 block text-[11px] text-slate-400" data-i18n="labelLogoText">نص الشعار (حتى 12 حرفًا)</label>
+                <input id="logoText" type="text" maxlength="12" placeholder="واحة" class="w-full rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-xs text-white placeholder-slate-500 outline-none focus:border-emerald-400" />
+              </div>
+              <div class="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label for="logoBgColor" class="mb-1 block text-[11px] text-slate-400" data-i18n="labelBgColor">لون الخلفية</label>
+                  <div class="flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-900 px-2.5 py-1.5">
+                    <input id="logoBgColor" type="color" value="#0ea5e9" class="h-6 w-7 cursor-pointer rounded border-0 bg-transparent" />
+                    <span id="logoBgHex" class="font-mono text-[11px] text-slate-300">#0ea5e9</span>
+                  </div>
+                </div>
+                <div>
+                  <label for="logoFgColor" class="mb-1 block text-[11px] text-slate-400" data-i18n="labelFgColor">لون النص</label>
+                  <div class="flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-900 px-2.5 py-1.5">
+                    <input id="logoFgColor" type="color" value="#ffffff" class="h-6 w-7 cursor-pointer rounded border-0 bg-transparent" />
+                    <span id="logoFgHex" class="font-mono text-[11px] text-slate-300">#ffffff</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Image Logo Controls -->
+            <div id="imageLogoPanel" class="hidden">
+              <label for="logoFileInput" class="flex cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-slate-700 bg-slate-900/70 px-3 py-4 text-center transition hover:border-emerald-400">
+                <span class="text-xs font-bold text-slate-200" data-i18n="uploadLogoLabel">اختر شعارًا (PNG, JPG, SVG)</span>
+                <span id="logoFileName" class="mt-1 text-[11px] text-slate-400" data-i18n="noFileSelected">لم يتم اختيار ملف</span>
+                <input id="logoFileInput" type="file" accept=".png,.jpg,.jpeg,.svg,image/png,image/jpeg,image/svg+xml" class="hidden" />
+              </label>
+            </div>
+
+            <!-- Live Ad Preview -->
+            <div class="flex items-center gap-3 rounded-xl border border-slate-800 bg-slate-900/90 p-3">
+              <div id="previewBox" class="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-white/15 bg-sky-500 text-center text-xs font-extrabold text-white shadow">
+                <span id="previewText" class="px-1 leading-tight break-words">واحة</span>
+                <img id="previewImg" alt="Logo preview" class="hidden h-full w-full object-cover" />
+              </div>
+              <div class="min-w-0 flex-1">
+                <div id="previewStoreName" class="truncate text-sm font-bold text-white" data-i18n="previewDefaultName">اسم متجرك هنا</div>
+                <div id="previewStoreUrl" class="truncate text-xs text-sky-400" dir="ltr">https://example.com</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- IBAN Bank Transfer Section -->
+          <div class="space-y-3 rounded-2xl border border-sky-500/30 bg-sky-950/20 p-4">
+            <div class="flex items-center justify-between">
+              <h3 class="text-xs font-extrabold text-sky-300" data-i18n="bankTitle">التحويل البنكي (IBAN)</h3>
+              <span class="rounded-md bg-sky-500/20 px-2 py-0.5 text-[10px] font-bold text-sky-300" data-i18n="bankBadge">مباشر</span>
+            </div>
+
+            <div class="space-y-2 rounded-xl border border-slate-800 bg-slate-950/90 p-3 text-xs">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-slate-400" data-i18n="bankLabel">البنك:</span>
+                <span id="bankNameDisplay" class="font-bold text-white"></span>
+              </div>
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-slate-400" data-i18n="beneficiaryLabel">المستفيد:</span>
+                <span id="beneficiaryDisplay" class="font-bold text-white"></span>
+              </div>
+              <div class="border-t border-slate-800 pt-2">
+                <div class="mb-1 text-[11px] text-slate-400" data-i18n="ibanLabel">رقم الآيبان:</div>
+                <div class="flex items-center justify-between gap-2 rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-2">
+                  <span id="ibanDisplay" dir="ltr" class="font-mono text-[11px] font-bold tracking-wider text-emerald-400"></span>
+                  <button id="btnCopyIban" type="button" class="shrink-0 rounded-lg bg-emerald-500/20 px-2.5 py-1 text-[11px] font-bold text-emerald-300 transition hover:bg-emerald-500 hover:text-slate-950" data-i18n="copyIban">
+                    نسخ
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div>
+              <label for="senderRef" class="mb-1 block text-[11px] font-semibold text-slate-300" data-i18n="labelSenderRef">اسم المحوّل أو رقم الحوالة (اختياري)</label>
+              <input id="senderRef" type="text" placeholder="مثال: أحمد / REF-1024" class="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white placeholder-slate-500 outline-none focus:border-sky-400" />
+            </div>
+
+            <!-- Receipt Drag & Drop -->
+            <div>
+              <label class="mb-1 block text-[11px] font-semibold text-slate-300" data-i18n="labelReceipt">إيصال التحويل البنكي *</label>
+              <div id="receiptDropzone" class="flex cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-sky-500/45 bg-slate-950 px-3 py-4 text-center transition hover:border-sky-400 hover:bg-slate-900">
+                <svg class="mb-1.5 h-6 w-6 text-sky-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+                </svg>
+                <span class="text-xs font-semibold text-slate-200" data-i18n="receiptDropText">اسحب الإيصال هنا أو اضغط للاختيار</span>
+                <span class="mt-0.5 text-[10px] text-slate-500">PNG, JPG, PDF</span>
+                <input id="receiptInput" type="file" accept=".png,.jpg,.jpeg,.pdf,image/*,application/pdf" class="hidden" />
+              </div>
+
+              <div id="receiptCard" class="mt-2 hidden items-center justify-between gap-2 rounded-xl border border-slate-700 bg-slate-950 p-2">
+                <div class="flex min-w-0 items-center gap-2.5">
+                  <img id="receiptImgPreview" alt="Receipt preview" class="hidden h-11 w-11 shrink-0 rounded-lg border border-slate-700 object-cover" />
+                  <div id="receiptPdfBadge" class="hidden h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-rose-500/20 text-[10px] font-extrabold text-rose-300">PDF</div>
+                  <span id="receiptNameText" class="truncate text-xs text-slate-200"></span>
+                </div>
+                <button id="btnRemoveReceipt" type="button" class="shrink-0 rounded-lg bg-rose-500/15 px-2.5 py-1 text-[11px] font-bold text-rose-300 transition hover:bg-rose-500 hover:text-white" data-i18n="removeBtn">إزالة</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Inline Validation Error -->
+          <div id="formError" class="hidden rounded-xl border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-xs font-bold text-rose-300"></div>
+
+          <!-- Submit -->
+          <button type="submit" class="w-full rounded-xl bg-emerald-500 py-3 text-sm font-extrabold text-slate-950 shadow-lg shadow-emerald-500/25 transition hover:bg-emerald-400 active:scale-[0.99]" data-i18n="submitBtn">
+            إرسال الطلب وتثبيت حالة المراجعة
+          </button>
+        </form>
+      </aside>
+    </div>
+  </main>
+
+  <!-- Receipt Inspector Modal -->
+  <div id="receiptModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/85 p-4 backdrop-blur-sm">
+    <div class="w-full max-w-lg rounded-2xl border border-slate-700 bg-slate-900 p-5 shadow-2xl">
+      <div class="mb-3 flex items-center justify-between">
+        <h3 id="modalTitle" class="text-sm font-extrabold text-white"></h3>
+        <button id="btnCloseModal" type="button" class="rounded-lg bg-slate-800 px-3 py-1 text-xs font-bold text-slate-300 hover:bg-slate-700 hover:text-white" data-i18n="closeBtn">إغلاق</button>
+      </div>
+      <div id="modalBody" class="max-h-[70vh] overflow-auto rounded-xl border border-slate-800 bg-slate-950 p-3 text-center"></div>
+    </div>
+  </div>
+
+  <script>
+    // ============================================================
+    // 1. Bank & Board Configuration
+    // ============================================================
+    const CONFIG = {
+      bank: 'D360',
+      beneficiary: 'ساره عبدالعزيز السبعان',
+      iban: 'SA3836036036082005200342',
+      totalSquares: 100000,
+      cols: 400,
+      rows: 250,
+      pricePerSquare: 5,
+      storageKey: 'world_board_orders_v1'
+    };
+
+    const i18n = {
+      ar: {
+        brandTitle: 'لوحة العالم | World Board',
+        brandTagline: '100,000 مربع إعلاني • 5 ريال للمربع',
+        resetStorageBtn: 'إعادة ضبط البيانات',
+        statTotal: 'إجمالي المربعات',
+        statBooked: 'محجوزة ومعتمدة',
+        statPending: 'قيد المراجعة',
+        statPrice: 'سعر المربع الواحد',
+        priceValue: '5 ريال',
+        btnRandom10: 'اختيار 10 مربعات عشوائية',
+        btnClear: 'إلغاء التحديد',
+        btnResetView: 'إعادة ضبط',
+        legendAvailable: 'متاح',
+        legendSelected: 'محدد',
+        legendPending: 'قيد المراجعة',
+        legendBooked: 'محجوز',
+        gridHint: 'انقر لتحديد مربع • اسحب للتحريك • عجلة الماوس للتكبير',
+        reviewQueueTitle: 'لوحة مراجعة الطلبات والإيصالات (محلي)',
+        reviewQueueDesc: 'افحص إيصال التحويل البنكي ثم اعتمد المربعات أو ارفضها لتحريرها.',
+        noOrdersYet: 'لا توجد طلبات محفوظة بعد. حدد مربعات وأرسل إيصال التحويل لتظهر هنا.',
+        calcTitle: 'حاسبة السعر الفورية',
+        totalLabel: 'الإجمالي المستحق:',
+        labelStoreName: 'اسم المتجر أو العلامة التجارية *',
+        labelStoreUrl: 'رابط المتجر أو الموقع *',
+        logoSectionTitle: 'تخصيص الشعار',
+        tabText: 'نص',
+        tabImage: 'صورة',
+        labelLogoText: 'نص الشعار (حتى 12 حرفًا)',
+        labelBgColor: 'لون الخلفية',
+        labelFgColor: 'لون النص',
+        uploadLogoLabel: 'اختر شعارًا (PNG, JPG, SVG)',
+        noFileSelected: 'لم يتم اختيار ملف',
+        previewDefaultName: 'اسم متجرك هنا',
+        bankTitle: 'التحويل البنكي (IBAN)',
+        bankBadge: 'مباشر',
+        bankLabel: 'البنك:',
+        beneficiaryLabel: 'المستفيد:',
+        ibanLabel: 'رقم الآيبان:',
+        copyIban: 'نسخ',
+        ibanCopied: 'تم نسخ رقم الآيبان بنجاح',
+        labelSenderRef: 'اسم المحوّل أو رقم الحوالة (اختياري)',
+        labelReceipt: 'إيصال التحويل البنكي *',
+        receiptDropText: 'اسحب الإيصال هنا أو اضغط للاختيار',
+        removeBtn: 'إزالة',
+        submitBtn: 'إرسال الطلب وتثبيت حالة المراجعة',
+        closeBtn: 'إغلاق',
+        errNoSquares: 'يرجى تحديد مربع واحد على الأقل من اللوحة.',
+        errNoReceipt: 'يرجى إرفاق إيصال التحويل البنكي قبل الإرسال.',
+        orderCreated: 'تم إنشاء الطلب وحفظه كـ «قيد المراجعة»: ',
+        approveBtn: 'اعتماد',
+        rejectBtn: 'رفض',
+        viewReceiptBtn: 'عرض الإيصال',
+        statusPending: 'قيد المراجعة',
+        statusApproved: 'معتمد',
+        statusRejected: 'مرفوض',
+        storageReset: 'تمت إعادة ضبط البيانات المحلية'
+      },
+      en: {
+        brandTitle: 'World Board | لوحة العالم',
+        brandTagline: '100,000 ad squares • 5 SAR per square',
+        resetStorageBtn: 'Reset Data',
+        statTotal: 'Total Squares',
+        statBooked: 'Approved & Booked',
+        statPending: 'Pending Review',
+        statPrice: 'Price per Square',
+        priceValue: '5 SAR',
+        btnRandom10: 'Pick 10 Random Squares',
+        btnClear: 'Clear Selection',
+        btnResetView: 'Reset View',
+        legendAvailable: 'Available',
+        legendSelected: 'Selected',
+        legendPending: 'Pending Review',
+        legendBooked: 'Booked',
+        gridHint: 'Click to select • Drag to pan • Scroll to zoom',
+        reviewQueueTitle: 'Local Orders & Receipt Review Queue',
+        reviewQueueDesc: 'Inspect the transfer receipt, then approve or reject the squares.',
+        noOrdersYet: 'No saved orders yet. Select squares and submit a transfer receipt.',
+        calcTitle: 'Live Price Calculator',
+        totalLabel: 'Total Due:',
+        labelStoreName: 'Store or Brand Name *',
+        labelStoreUrl: 'Store or Website URL *',
+        logoSectionTitle: 'Logo Customization',
+        tabText: 'Text',
+        tabImage: 'Image',
+        labelLogoText: 'Logo Text (up to 12 chars)',
+        labelBgColor: 'Background',
+        labelFgColor: 'Text Color',
+        uploadLogoLabel: 'Upload Logo (PNG, JPG, SVG)',
+        noFileSelected: 'No file selected',
+        previewDefaultName: 'Your Store Name',
+        bankTitle: 'Bank Transfer (IBAN)',
+        bankBadge: 'Direct',
+        bankLabel: 'Bank:',
+        beneficiaryLabel: 'Beneficiary:',
+        ibanLabel: 'IBAN:',
+        copyIban: 'Copy',
+        ibanCopied: 'IBAN copied to clipboard',
+        labelSenderRef: 'Sender Name or Reference (optional)',
+        labelReceipt: 'Bank Transfer Receipt *',
+        receiptDropText: 'Drag & drop receipt here or click to browse',
+        removeBtn: 'Remove',
+        submitBtn: 'Submit Order (Pending Review)',
+        closeBtn: 'Close',
+        errNoSquares: 'Please select at least one square on the board.',
+        errNoReceipt: 'Please attach a bank transfer receipt before submitting.',
+        orderCreated: 'Order saved as Pending Review: ',
+        approveBtn: 'Approve',
+        rejectBtn: 'Reject',
+        viewReceiptBtn: 'View Receipt',
+        statusPending: 'Pending Review',
+        statusApproved: 'Approved',
+        statusRejected: 'Rejected',
+        storageReset: 'Local storage data reset'
+      }
+    };
+
+    let lang = 'ar';
+
+    // ============================================================
+    // 2. State & LocalStorage Persistence
+    // ============================================================
+    let orders = [];
+    const selectedSquares = new Set();
+    const squareStatusMap = new Map(); // index -> { status: 'pending' | 'approved', orderId, order }
+
+    function loadOrders() {
+      try {
+        const raw = localStorage.getItem(CONFIG.storageKey);
+        orders = raw ? JSON.parse(raw) : [];
+      } catch (e) {
+        orders = [];
+      }
+      rebuildSquareStatusMap();
+    }
+
+    function saveOrders() {
+      try {
+        localStorage.setItem(CONFIG.storageKey, JSON.stringify(orders));
+      } catch (e) {
+        showToast(lang === 'ar' ? 'تعذر حفظ الإيصال الكبير في المتصفح' : 'Could not save large receipt in localStorage');
+      }
+      rebuildSquareStatusMap();
+    }
+
+    function rebuildSquareStatusMap() {
+      squareStatusMap.clear();
+      for (const order of orders) {
+        if (order.status === 'rejected') continue;
+        for (const idx of order.squares) {
+          squareStatusMap.set(idx, { status: order.status, order });
+        }
+      }
+    }
+
+    function showToast(message) {
+      const toast = document.getElementById('toast');
+      toast.textContent = message;
+      toast.classList.remove('hidden');
+      clearTimeout(showToast._timer);
+      showToast._timer = setTimeout(() => toast.classList.add('hidden'), 2600);
+    }
+
+    // ============================================================
+    // 3. Language & Bank Config Rendering
+    // ============================================================
+    function applyLanguage(nextLang) {
+      lang = nextLang;
+      document.documentElement.lang = lang;
+      document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
+      document.getElementById('langToggleText').textContent = lang === 'ar' ? 'English' : 'العربية';
+
+      document.querySelectorAll('[data-i18n]').forEach((el) => {
+        const key = el.getAttribute('data-i18n');
+        if (i18n[lang][key]) el.textContent = i18n[lang][key];
+      });
+
+      document.getElementById('bankNameDisplay').textContent = CONFIG.bank;
+      document.getElementById('beneficiaryDisplay').textContent = CONFIG.beneficiary;
+      document.getElementById('ibanDisplay').textContent = CONFIG.iban;
+
+      updateCalculator();
+      updateStats();
+      renderOrdersQueue();
+      updatePreview();
+    }
+
+    // ============================================================
+    // 4. Interactive HTML5 Canvas Grid (100,000 Squares)
+    // ============================================================
+    const canvas = document.getElementById('boardCanvas');
+    const ctx = canvas.getContext('2d');
+    const tooltip = document.getElementById('hoverTooltip');
+
+    let scale = 1.6;
+    let offsetX = 0;
+    let offsetY = 0;
+    let isDragging = false;
+    let dragStartX = 0;
+    let dragStartY = 0;
+    let movedDuringDrag = false;
+    const baseCellSize = 10;
+
+    function resizeCanvas() {
+      const rect = canvas.parentElement.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+      canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      drawBoard();
+    }
+
+    function resetView() {
+      const rect = canvas.parentElement.getBoundingClientRect();
+      const fitScale = Math.min(rect.width / (CONFIG.cols * baseCellSize), rect.height / (CONFIG.rows * baseCellSize));
+      scale = Math.max(0.35, Math.min(3.5, fitScale * 1.4));
+      offsetX = (rect.width - CONFIG.cols * baseCellSize * scale) / 2;
+      offsetY = (rect.height - CONFIG.rows * baseCellSize * scale) / 2;
+      drawBoard();
+    }
+
+    function drawBoard() {
+      const rect = canvas.parentElement.getBoundingClientRect();
+      const w = rect.width;
+      const h = rect.height;
+      const cell = baseCellSize * scale;
+
+      ctx.clearRect(0, 0, w, h);
+      ctx.fillStyle = '#090d16';
+      ctx.fillRect(0, 0, w, h);
+
+      const startCol = Math.max(0, Math.floor(-offsetX / cell));
+      const endCol = Math.min(CONFIG.cols - 1, Math.ceil((w - offsetX) / cell));
+      const startRow = Math.max(0, Math.floor(-offsetY / cell));
+      const endRow = Math.min(CONFIG.rows - 1, Math.ceil((h - offsetY) / cell));
+
+      const gap = cell > 6 ? 1 : 0;
+
+      for (let r = startRow; r <= endRow; r++) {
+        const py = offsetY + r * cell;
+        for (let c = startCol; c <= endCol; c++) {
+          const idx = r * CONFIG.cols + c;
+          const px = offsetX + c * cell;
+
+          let fill = '#1e293b';
+          if (squareStatusMap.has(idx)) {
+            const entry = squareStatusMap.get(idx);
+            fill = entry.status === 'pending' ? '#f59e0b' : (entry.order.logoType === 'text' ? entry.order.logoBgColor : '#0ea5e9');
+          } else if (selectedSquares.has(idx)) {
+            fill = '#34d399';
+          }
+
+          ctx.fillStyle = fill;
+          ctx.fillRect(px, py, Math.max(1, cell - gap), Math.max(1, cell - gap));
+        }
+      }
+    }
+
+    function getSquareFromPoint(clientX, clientY) {
+      const rect = canvas.getBoundingClientRect();
+      const x = clientX - rect.left;
+      const y = clientY - rect.top;
+      const cell = baseCellSize * scale;
+      const col = Math.floor((x - offsetX) / cell);
+      const row = Math.floor((y - offsetY) / cell);
+      if (col < 0 || col >= CONFIG.cols || row < 0 || row >= CONFIG.rows) return -1;
+      return row * CONFIG.cols + col;
+    }
+
+    canvas.addEventListener('pointerdown', (e) => {
+      isDragging = true;
+      movedDuringDrag = false;
+      dragStartX = e.clientX - offsetX;
+      dragStartY = e.clientY - offsetY;
+      canvas.setPointerCapture(e.pointerId);
+    });
+
+    canvas.addEventListener('pointermove', (e) => {
+      if (isDragging) {
+        const nextX = e.clientX - dragStartX;
+        const nextY = e.clientY - dragStartY;
+        if (Math.hypot(nextX - offsetX, nextY - offsetY) > 4) movedDuringDrag = true;
+        offsetX = nextX;
+        offsetY = nextY;
+        drawBoard();
+        tooltip.classList.add('hidden');
+        return;
+      }
+
+      const idx = getSquareFromPoint(e.clientX, e.clientY);
+      if (idx === -1) {
+        tooltip.classList.add('hidden');
+        return;
+      }
+
+      const row = Math.floor(idx / CONFIG.cols) + 1;
+      const col = (idx % CONFIG.cols) + 1;
+      const entry = squareStatusMap.get(idx);
+      let statusText = lang === 'ar' ? 'متاح (5 ريال)' : 'Available (5 SAR)';
+      if (entry) {
+        statusText = entry.status === 'pending'
+          ? `${lang === 'ar' ? 'قيد المراجعة' : 'Pending'} — ${entry.order.storeName}`
+          : `${lang === 'ar' ? 'محجوز' : 'Booked'} — ${entry.order.storeName}`;
+      } else if (selectedSquares.has(idx)) {
+        statusText = lang === 'ar' ? 'محدد الآن' : 'Selected';
+      }
+
+      tooltip.innerHTML = `<div class="font-bold text-white">#${idx + 1} <span class="text-slate-400">(${row}, ${col})</span></div><div class="text-emerald-300">${statusText}</div>`;
+      tooltip.classList.remove('hidden');
+    });
+
+    canvas.addEventListener('pointerup', (e) => {
+      if (!isDragging) return;
+      isDragging = false;
+      if (!movedDuringDrag) {
+        const idx = getSquareFromPoint(e.clientX, e.clientY);
+        if (idx !== -1 && !squareStatusMap.has(idx)) {
+          if (selectedSquares.has(idx)) selectedSquares.delete(idx);
+          else selectedSquares.add(idx);
+          updateCalculator();
+          drawBoard();
+        }
+      }
+    });
+
+    canvas.addEventListener('pointerleave', () => tooltip.classList.add('hidden'));
+
+    canvas.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      const rect = canvas.getBoundingClientRect();
+      const mx = e.clientX - rect.left;
+      const my = e.clientY - rect.top;
+      const factor = e.deltaY < 0 ? 1.18 : 0.85;
+      const nextScale = Math.max(0.25, Math.min(6, scale * factor));
+      offsetX = mx - (mx - offsetX) * (nextScale / scale);
+      offsetY = my - (my - offsetY) * (nextScale / scale);
+      scale = nextScale;
+      drawBoard();
+    }, { passive: false });
+
+    document.getElementById('btnZoomIn').addEventListener('click', () => {
+      scale = Math.min(6, scale * 1.25);
+      drawBoard();
+    });
+    document.getElementById('btnZoomOut').addEventListener('click', () => {
+      scale = Math.max(0.25, scale * 0.8);
+      drawBoard();
+    });
+    document.getElementById('btnZoomReset').addEventListener('click', resetView);
+
+    document.getElementById('btnRandom10').addEventListener('click', () => {
+      selectedSquares.clear();
+      let tries = 0;
+      while (selectedSquares.size < 10 && tries < 5000) {
+        const idx = Math.floor(Math.random() * CONFIG.totalSquares);
+        if (!squareStatusMap.has(idx)) selectedSquares.add(idx);
+        tries++;
+      }
+      updateCalculator();
+      drawBoard();
+    });
+
+    document.getElementById('btnClearSelection').addEventListener('click', () => {
+      selectedSquares.clear();
+      updateCalculator();
+      drawBoard();
+    });
+
+    // ============================================================
+    // 5. Calculator, Stats & Logo Customizer
+    // ============================================================
+    function updateCalculator() {
+      const count = selectedSquares.size;
+      const total = count * CONFIG.pricePerSquare;
+      document.getElementById('selectedCountLabel').textContent = lang === 'ar' ? `${count} مربع` : `${count} squares`;
+      document.getElementById('totalPriceLabel').innerHTML = `${total.toLocaleString()} <span class="text-sm font-semibold text-emerald-400">SAR</span>`;
+    }
+
+    function updateStats() {
+      let booked = 0;
+      let pending = 0;
+      squareStatusMap.forEach((v) => {
+        if (v.status === 'approved') booked++;
+        else if (v.status === 'pending') pending++;
+      });
+      document.getElementById('statBooked').textContent = booked.toLocaleString();
+      document.getElementById('statPending').textContent = pending.toLocaleString();
+    }
+
+    let logoType = 'text';
+    let logoImageData = '';
+
+    const tabTextLogo = document.getElementById('tabTextLogo');
+    const tabImageLogo = document.getElementById('tabImageLogo');
+    const textLogoPanel = document.getElementById('textLogoPanel');
+    const imageLogoPanel = document.getElementById('imageLogoPanel');
+
+    function setLogoTab(type) {
+      logoType = type;
+      if (type === 'text') {
+        tabTextLogo.className = 'rounded-lg bg-emerald-500 px-2.5 py-1 text-slate-950 transition';
+        tabImageLogo.className = 'rounded-lg px-2.5 py-1 text-slate-400 transition hover:text-white';
+        textLogoPanel.classList.remove('hidden');
+        imageLogoPanel.classList.add('hidden');
+      } else {
+        tabImageLogo.className = 'rounded-lg bg-emerald-500 px-2.5 py-1 text-slate-950 transition';
+        tabTextLogo.className = 'rounded-lg px-2.5 py-1 text-slate-400 transition hover:text-white';
+        imageLogoPanel.classList.remove('hidden');
+        textLogoPanel.classList.add('hidden');
+      }
+      updatePreview();
+    }
+
+    tabTextLogo.addEventListener('click', () => setLogoTab('text'));
+    tabImageLogo.addEventListener('click', () => setLogoTab('image'));
+
+    function updatePreview() {
+      const storeName = document.getElementById('storeName').value.trim();
+      const storeUrl = document.getElementById('storeUrl').value.trim();
+      const logoText = document.getElementById('logoText').value.trim();
+      const bg = document.getElementById('logoBgColor').value;
+      const fg = document.getElementById('logoFgColor').value;
+
+      document.getElementById('logoBgHex').textContent = bg;
+      document.getElementById('logoFgHex').textContent = fg;
+      document.getElementById('previewStoreName').textContent = storeName || i18n[lang].previewDefaultName;
+      document.getElementById('previewStoreUrl').textContent = storeUrl || 'https://example.com';
+
+      const box = document.getElementById('previewBox');
+      const previewText = document.getElementById('previewText');
+      const previewImg = document.getElementById('previewImg');
+
+      box.style.backgroundColor = bg;
+      previewText.style.color = fg;
+
+      if (logoType === 'image' && logoImageData) {
+        previewImg.src = logoImageData;
+        previewImg.classList.remove('hidden');
+        previewText.classList.add('hidden');
+      } else {
+        previewImg.classList.add('hidden');
+        previewText.classList.remove('hidden');
+        previewText.textContent = logoText || (storeName ? storeName.slice(0, 6) : (lang === 'ar' ? 'واحة' : 'OASIS'));
+      }
+    }
+
+    ['storeName', 'storeUrl', 'logoText', 'logoBgColor', 'logoFgColor'].forEach((id) => {
+      document.getElementById(id).addEventListener('input', updatePreview);
+    });
+
+    document.getElementById('logoFileInput').addEventListener('change', (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      document.getElementById('logoFileName').textContent = file.name;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        logoImageData = ev.target.result;
+        updatePreview();
+      };
+      reader.readAsDataURL(file);
+    });
+
+    // ============================================================
+    // 6. IBAN Copy & Receipt Upload
+    // ============================================================
+    document.getElementById('btnCopyIban').addEventListener('click', () => {
+      const ta = document.createElement('textarea');
+      ta.value = CONFIG.iban;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+      } catch (e) {}
+      document.body.removeChild(ta);
+      showToast(i18n[lang].ibanCopied);
+    });
+
+    let receiptData = null;
+    const receiptDropzone = document.getElementById('receiptDropzone');
+    const receiptInput = document.getElementById('receiptInput');
+    const receiptCard = document.getElementById('receiptCard');
+
+    function handleReceipt(file) {
+      if (!file) return;
+      const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        receiptData = { name: file.name, type: isPdf ? 'pdf' : 'image', dataUrl: ev.target.result };
+        document.getElementById('receiptNameText').textContent = file.name;
+        const img = document.getElementById('receiptImgPreview');
+        const badge = document.getElementById('receiptPdfBadge');
+        if (isPdf) {
+          img.classList.add('hidden');
+          badge.classList.remove('hidden');
+          badge.classList.add('flex');
+        } else {
+          badge.classList.add('hidden');
+          badge.classList.remove('flex');
+          img.src = ev.target.result;
+          img.classList.remove('hidden');
+        }
+        receiptCard.classList.remove('hidden');
+        receiptCard.classList.add('flex');
+        document.getElementById('formError').classList.add('hidden');
+      };
+      reader.readAsDataURL(file);
+    }
+
+    receiptDropzone.addEventListener('click', () => receiptInput.click());
+    receiptInput.addEventListener('change', (e) => handleReceipt(e.target.files && e.target.files[0]));
+    ['dragenter', 'dragover'].forEach((evt) => {
+      receiptDropzone.addEventListener(evt, (e) => {
+        e.preventDefault();
+        receiptDropzone.classList.add('border-emerald-400', 'bg-slate-900');
+      });
+    });
+    ['dragleave', 'drop'].forEach((evt) => {
+      receiptDropzone.addEventListener(evt, (e) => {
+        e.preventDefault();
+        receiptDropzone.classList.remove('border-emerald-400', 'bg-slate-900');
+      });
+    });
+    receiptDropzone.addEventListener('drop', (e) => {
+      if (e.dataTransfer.files && e.dataTransfer.files[0]) handleReceipt(e.dataTransfer.files[0]);
+    });
+
+    document.getElementById('btnRemoveReceipt').addEventListener('click', () => {
+      receiptData = null;
+      receiptInput.value = '';
+      receiptCard.classList.add('hidden');
+      receiptCard.classList.remove('flex');
+    });
+
+    // ============================================================
+    // 7. Submit Order & Local Review Queue
+    // ============================================================
+    document.getElementById('orderForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const errEl = document.getElementById('formError');
+
+      if (selectedSquares.size === 0) {
+        errEl.textContent = i18n[lang].errNoSquares;
+        errEl.classList.remove('hidden');
+        return;
+      }
+      if (!receiptData) {
+        errEl.textContent = i18n[lang].errNoReceipt;
+        errEl.classList.remove('hidden');
+        return;
+      }
+      errEl.classList.add('hidden');
+
+      const squares = Array.from(selectedSquares);
+      const refCode = 'WB-' + Math.floor(100000 + Math.random() * 900000);
+      const order = {
+        id: Date.now().toString(36),
+        refCode,
+        storeName: document.getElementById('storeName').value.trim(),
+        storeUrl: document.getElementById('storeUrl').value.trim(),
+        senderRef: document.getElementById('senderRef').value.trim(),
+        logoType,
+        logoText: document.getElementById('logoText').value.trim(),
+        logoBgColor: document.getElementById('logoBgColor').value,
+        logoFgColor: document.getElementById('logoFgColor').value,
+        logoImageData: logoType === 'image' ? logoImageData : '',
+        squares,
+        totalSar: squares.length * CONFIG.pricePerSquare,
+        receipt: receiptData,
+        status: 'pending',
+        createdAt: new Date().toISOString()
+      };
+
+      orders.unshift(order);
+      saveOrders();
+      selectedSquares.clear();
+
+      // Reset receipt UI
+      receiptData = null;
+      receiptInput.value = '';
+      receiptCard.classList.add('hidden');
+      receiptCard.classList.remove('flex');
+
+      updateCalculator();
+      updateStats();
+      renderOrdersQueue();
+      drawBoard();
+      showToast(i18n[lang].orderCreated + refCode);
+    });
+
+    function renderOrdersQueue() {
+      const container = document.getElementById('ordersList');
+      document.getElementById('ordersCountBadge').textContent = orders.length;
+
+      if (orders.length === 0) {
+        container.innerHTML = `<div class="rounded-xl border border-dashed border-slate-800 bg-slate-950/60 p-6 text-center text-xs text-slate-500">${i18n[lang].noOrdersYet}</div>`;
+        return;
+      }
+
+      container.innerHTML = orders.map((o) => {
+        const statusClass = o.status === 'approved'
+          ? 'bg-sky-500/20 text-sky-300 border-sky-500/40'
+          : o.status === 'rejected'
+            ? 'bg-rose-500/20 text-rose-300 border-rose-500/40'
+            : 'bg-amber-500/20 text-amber-300 border-amber-500/40';
+        const statusLabel = o.status === 'approved'
+          ? i18n[lang].statusApproved
+          : o.status === 'rejected'
+            ? i18n[lang].statusRejected
+            : i18n[lang].statusPending;
+
+        return `
+          <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-800 bg-slate-950/80 p-3.5">
+            <div class="min-w-0 flex-1 space-y-1">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="font-mono text-xs font-bold text-emerald-400">${o.refCode}</span>
+                <span class="rounded-full border px-2 py-0.5 text-[10px] font-bold ${statusClass}">${statusLabel}</span>
+                <span class="text-xs font-bold text-white">${escapeHtml(o.storeName)}</span>
+              </div>
+              <div class="text-[11px] text-slate-400">
+                ${o.squares.length} ${lang === 'ar' ? 'مربع' : 'sq'} • ${o.totalSar} SAR
+                ${o.senderRef ? `• ${escapeHtml(o.senderRef)}` : ''}
+              </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" onclick="openReceiptModal('${o.id}')" class="rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs font-bold text-slate-200 hover:bg-slate-800">${i18n[lang].viewReceiptBtn}</button>
+              ${o.status === 'pending' ? `
+                <button type="button" onclick="setOrderStatus('${o.id}', 'approved')" class="rounded-lg bg-emerald-500 px-2.5 py-1.5 text-xs font-extrabold text-slate-950 hover:bg-emerald-400">${i18n[lang].approveBtn}</button>
+                <button type="button" onclick="setOrderStatus('${o.id}', 'rejected')" class="rounded-lg bg-rose-500/20 px-2.5 py-1.5 text-xs font-bold text-rose-300 hover:bg-rose-500 hover:text-white">${i18n[lang].rejectBtn}</button>
+              ` : ''}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+    }
+
+    window.setOrderStatus = function (id, status) {
+      const target = orders.find((o) => o.id === id);
+      if (!target) return;
+      target.status = status;
+      saveOrders();
+      updateStats();
+      renderOrdersQueue();
+      drawBoard();
+    };
+
+    window.openReceiptModal = function (id) {
+      const target = orders.find((o) => o.id === id);
+      if (!target || !target.receipt) return;
+      document.getElementById('modalTitle').textContent = `${target.refCode} — ${target.receipt.name}`;
+      const body = document.getElementById('modalBody');
+      if (target.receipt.type === 'pdf') {
+        body.innerHTML = `<iframe src="${target.receipt.dataUrl}" class="h-[60vh] w-full rounded-lg"></iframe>`;
+      } else {
+        body.innerHTML = `<img src="${target.receipt.dataUrl}" alt="Receipt" class="mx-auto max-h-[60vh] rounded-lg object-contain" />`;
+      }
+      const modal = document.getElementById('receiptModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    };
+
+    document.getElementById('btnCloseModal').addEventListener('click', () => {
+      const modal = document.getElementById('receiptModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    });
+
+    document.getElementById('btnResetDemo').addEventListener('click', () => {
+      localStorage.removeItem(CONFIG.storageKey);
+      orders = [];
+      selectedSquares.clear();
+      rebuildSquareStatusMap();
+      updateCalculator();
+      updateStats();
+      renderOrdersQueue();
+      drawBoard();
+      showToast(i18n[lang].storageReset);
+    });
+
+    document.getElementById('btnLangToggle').addEventListener('click', () => {
+      applyLanguage(lang === 'ar' ? 'en' : 'ar');
+    });
+
+    window.addEventListener('resize', resizeCanvas);
+    window.addEventListener('load', () => {
+      loadOrders();
+      applyLanguage('ar');
+      resizeCanvas();
+      resetView();
+    });
+  </script>
+</body>
+</html>
